@@ -1,4 +1,4 @@
-﻿namespace DeliveryRoutes.Backend;
+namespace DeliveryRoutes.Backend;
 
 public static class PackageFile
 {
@@ -48,8 +48,10 @@ public static class PackageFile
         var result = new List<Package>();
         foreach (var id in allIds)
         {
-            if (!pickups.ContainsKey(id)) throw new InvalidDataException($"El paquete {id} no tiene recogida.");
-            if (!deliveries.ContainsKey(id)) throw new InvalidDataException($"El paquete {id} no tiene entrega.");
+            if (!pickups.ContainsKey(id))
+                throw new InvalidDataException($"packages.txt línea {deliveries[id].line}: el paquete {id} no tiene recogida.");
+            if (!deliveries.ContainsKey(id))
+                throw new InvalidDataException($"packages.txt línea {pickups[id].line}: el paquete {id} no tiene entrega.");
             result.Add(new Package(id, pickups[id].loc, deliveries[id].loc));
         }
         return result;

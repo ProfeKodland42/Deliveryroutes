@@ -1,4 +1,4 @@
-﻿namespace DeliveryRoutes.Backend;
+namespace DeliveryRoutes.Backend;
 
 public class RoutePlanner
 {
@@ -49,21 +49,37 @@ public class RoutePlanner
 
     public bool IsValid(List<Stop> route)
     {
+        if (route.Count != _packages.Count * 2) return false;
+
+        var packages = _packages.ToDictionary(p => p.Id);
         var picked = new HashSet<int>();
         var delivered = new HashSet<int>();
-        foreach (var s in route)
+
+        foreach (var stop in route)
         {
-            if (s.Kind == StopKind.Pickup)
+            if (!packages.TryGetValue(stop.PackageId, out var package))
+                return false;
+
+            if (!_city.Contains(stop.Location)) return false;
+
+            if (stop.Kind == StopKind.Pickup)
             {
-                if (!picked.Add(s.PackageId)) return false;
+                if (stop.Location != package.Pickup) return false;
+                if (!picked.Add(stop.PackageId)) return false;
+            }
+            else if (stop.Kind == StopKind.Delivery)
+            {
+                if (stop.Location != package.Delivery) return false;
+                if (!picked.Contains(stop.PackageId)) return false;
+                if (!delivered.Add(stop.PackageId)) return false;
             }
             else
             {
-                if (!picked.Contains(s.PackageId)) return false;
-                if (!delivered.Add(s.PackageId)) return false;
+                return false;
             }
         }
-        return delivered.Count == _packages.Count;
+
+        return picked.Count == _packages.Count && delivered.Count == _packages.Count;
     }
 
     public List<Stop> Plan()
@@ -72,7 +88,7 @@ public class RoutePlanner
         double bestCost = double.PositiveInfinity;
 
         var rng = new Random(12345);
-        int restarts = 30;
+        int restarts = 100;
 
         for (int r = 0; r < restarts; r++)
         {
@@ -104,36 +120,34 @@ public class RoutePlanner
     private void InsertPackageBest(List<Stop> route, Package pkg)
     {
         double bestCost = double.PositiveInfinity;
-        int bestI = 0, bestJ = 0;
+        List<Stop>? bestCandidate = null;
+
         var pickupStop = new Stop(pkg.Pickup, StopKind.Pickup, pkg.Id);
         var deliveryStop = new Stop(pkg.Delivery, StopKind.Delivery, pkg.Id);
-
         int n = route.Count;
-        for (int i = 0; i <= n; i++)
+
+        for (int pickupIndex = 0; pickupIndex <= n; pickupIndex++)
         {
-            for (int j = i; j <= n; j++)
+            for (int deliveryIndex = pickupIndex + 1; deliveryIndex <= n + 1; deliveryIndex++)
             {
-                var candidate = new List<Stop>(n + 2);
-                for (int k = 0; k < i; k++) candidate.Add(route[k]);
-                candidate.Add(pickupStop);
-                for (int k = i; k < j; k++) candidate.Add(route[k]);
-                candidate.Add(deliveryStop);
-                for (int k = j; k < n; k++) candidate.Add(route[k]);
+                var candidate = new List<Stop>(route);
+                candidate.Insert(pickupIndex, pickupStop);
+                candidate.Insert(deliveryIndex, deliveryStop);
 
                 double cost = TotalDistance(candidate);
                 if (cost < bestCost)
                 {
                     bestCost = cost;
-                    bestI = i;
-                    bestJ = j;
+                    bestCandidate = candidate;
                 }
             }
         }
 
-        route.Insert(bestI, pickupStop);
-        int delIdx = bestJ;
-        if (delIdx >= route.Count) delIdx = route.Count;
-        route.Insert(delIdx, deliveryStop);
+        if (bestCandidate is null)
+            throw new InvalidOperationException($"No fue posible insertar el paquete {pkg.Id}.");
+
+        route.Clear();
+        route.AddRange(bestCandidate);
     }
 
     private List<Stop> ImproveByRelocation(List<Stop> route, Random rng)

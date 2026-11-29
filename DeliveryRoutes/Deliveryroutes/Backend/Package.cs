@@ -1,10 +1,3 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+namespace DeliveryRoutes.Backend;
 
-namespace Deliveryroutes.Backend
-{
-    internal class Package
-    {
-    }
-}
+public readonly record struct Package(int Id, string Pickup, string Delivery);
